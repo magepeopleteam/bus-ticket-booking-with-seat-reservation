@@ -111,7 +111,12 @@ try {
 	remove_filter( 'wp_doing_ajax', '__return_true' );
 	remove_filter( 'wp_die_ajax_handler', $die_with );
 	remove_filter( 'wp_die_handler', $die_with );
-	foreach ( $ids as $id ) { wp_delete_post( $id, true ); }
+	foreach ( $ids as $id ) {
+		// Publishing a bus creates its hidden WooCommerce product; deleting the bus leaves it behind.
+		$linked = get_posts( array( 'post_type' => 'product', 'post_status' => 'any', 'fields' => 'ids', 'posts_per_page' => -1, 'meta_key' => 'link_wbtm_bus', 'meta_value' => $id ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+		foreach ( array_unique( array_filter( array_merge( $linked, array( (int) get_post_meta( $id, 'link_wc_product', true ) ) ) ) ) as $product_id ) { wp_delete_post( $product_id, true ); }
+		wp_delete_post( $id, true );
+	}
 	list( $_POST, $_REQUEST, $_COOKIE, $user ) = $saved;
 	wp_set_current_user( $user );
 }
