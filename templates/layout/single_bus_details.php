@@ -201,7 +201,7 @@
 			$bus_description = get_post_field( 'post_content', $post_id );
 			if ( trim( wp_strip_all_tags( $bus_description ) ) !== '' ) { ?>
 			<div class="wbtm_sm_description mp_wp_editor">
-				<?php echo apply_filters( 'the_content', $bus_description ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core the_content filter handles escaping ?>
+				<?php echo WBTM_Single_Bus_Details::description_html( $post_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core password form / the_content filter output ?>
 			</div>
 		<?php } ?>
 

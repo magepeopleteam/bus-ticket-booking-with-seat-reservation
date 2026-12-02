@@ -16,13 +16,15 @@ if (!class_exists('WBTM_Single_Bus_Details')) {
         function wbtm_load_bus_details() {
             check_ajax_referer( 'wtbm_ajax_nonce', 'nonce' );
 
-            $post_id = isset( $_POST['post_id'] ) ? intval( wp_unslash( $_POST['post_id'] ) ) : '';
-            if ( ! $post_id ) {
+            $post_id = isset( $_POST['post_id'] ) ? intval( wp_unslash( $_POST['post_id'] ) ) : 0;
+            if ( $post_id <= 0 ) {
                 wp_die();
             }
 
+            // The popup describes a bus: never render any other post type
+            // (posts, pages, products...) through this public endpoint.
             $post = get_post( $post_id );
-            if ( ! $post ) {
+            if ( ! $post instanceof WP_Post || WBTM_Functions::get_cpt() !== $post->post_type ) {
                 wp_die();
             }
 
@@ -39,6 +41,12 @@ if (!class_exists('WBTM_Single_Bus_Details')) {
                 if ( ! current_user_can( 'edit_post', $post_id ) ) {
                     wp_die();
                 }
+            }
+
+            // Password-protected bus: WordPress withholds it until this visitor
+            // has entered the password (wp-postpass cookie), so do the same.
+            if ( post_password_required( $post ) ) {
+                wp_die();
             }
 
             ob_start();
@@ -60,7 +68,7 @@ if (!class_exists('WBTM_Single_Bus_Details')) {
 
             // Make post data available
             $post = get_post( $post_id );
-            if ( ! $post ) {
+            if ( ! $post instanceof WP_Post || WBTM_Functions::get_cpt() !== $post->post_type ) {
                 return;
             }
             setup_postdata( $post );
@@ -124,7 +132,7 @@ if (!class_exists('WBTM_Single_Bus_Details')) {
                             </p>
 
                             <div class="mp_wp_editor">
-                                <?php echo apply_filters( 'the_content', $post->post_content ); ?>
+                                <?php echo self::description_html( $post ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core password form / the_content filter output ?>
                             </div>
                         </div>
 
@@ -221,7 +229,28 @@ if (!class_exists('WBTM_Single_Bus_Details')) {
             wp_reset_postdata();
         }
 
-
+        /**
+         * A bus description as the current visitor may see it.
+         *
+         * While the bus is password protected and this visitor has not entered
+         * the password, this is WordPress's password form, exactly what
+         * the_content() shows on a protected post; otherwise it is the body run
+         * through the 'the_content' filters. Every place that prints a bus
+         * description goes through here, so none of them can skip the password.
+         *
+         * @param int|WP_Post $post Bus post or ID.
+         * @return string HTML.
+         */
+        public static function description_html( $post ): string {
+            $post = get_post( $post );
+            if ( ! $post instanceof WP_Post ) {
+                return '';
+            }
+            if ( post_password_required( $post ) ) {
+                return get_the_password_form( $post );
+            }
+            return (string) apply_filters( 'the_content', $post->post_content );
+        }
     }
 
     new WBTM_Single_Bus_Details();
