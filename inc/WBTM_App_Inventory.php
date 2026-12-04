@@ -93,8 +93,11 @@ if ( ! class_exists( 'WBTM_App_Inventory' ) ) {
 				}
 			}
 			$seat_plan = 'wbtm_seat_plan' === get_post_meta( $id, 'wbtm_seat_type_conf', true );
+			// Public route: like core's REST API, withhold a password-protected bus body unless the
+			// caller holds the post-password cookie or can edit the bus.
+			$locked = post_password_required( $id ) && ! current_user_can( 'edit_post', $id );
 			return array(
-				'id' => $id, 'name' => get_the_title( $id ), 'description' => self::description( get_post_field( 'post_content', $id ) ),
+				'id' => $id, 'name' => get_the_title( $id ), 'description' => $locked ? '' : self::description( get_post_field( 'post_content', $id ) ),
 				'image_url' => get_the_post_thumbnail_url( $id, 'large' ) ?: '',
 				'type' => self::text( get_post_meta( $id, 'wbtm_bus_category', true ) ),
 				'features' => self::features( $id ), 'duration_minutes' => self::duration_minutes( $trip ),
