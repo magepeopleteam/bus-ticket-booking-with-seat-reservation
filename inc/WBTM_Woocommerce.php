@@ -55,6 +55,34 @@
 				add_filter('woocommerce_cart_item_subtotal', array($this, 'cmv_fix_cart_item_subtotal'), 10, 3);
 				// Prevent add to cart notices when redirect is enabled
 				add_filter('wc_add_to_cart_message_html', array($this, 'maybe_remove_add_to_cart_message'), 10, 3);
+				add_filter('woocommerce_order_item_display_meta_value', array($this, 'display_trip_meta_as_text'), 10, 3);
+			}
+			/**
+			 * Print the trip text of a bus order line (stops, times, pickup / drop-off) as plain text.
+			 *
+			 * WooCommerce passes order item meta through wp_kses_post(), which rebuilds markup
+			 * written as "< tag" into a real tag. Orders saved before these fields were checked
+			 * against the bus may still hold such text, so it is escaped where it is printed.
+			 * Price lines keep their wc_price() markup.
+			 *
+			 * @param string        $display_value Value after wp_kses_post().
+			 * @param object        $meta          Meta entry (key, value).
+			 * @param WC_Order_Item $item          Order item.
+			 * @return string
+			 */
+			public function display_trip_meta_as_text($display_value, $meta, $item = null) {
+				if (!is_object($meta) || !isset($meta->key, $meta->value) || !is_object($item) || !is_callable(array($item, 'get_meta')) || !$item->get_meta('_wbtm_bus_id')) {
+					return $display_value;
+				}
+				static $keys = null;
+				if (null === $keys) {
+					$keys = array(
+						WBTM_Translations::text_bp(), WBTM_Translations::text_dp(), WBTM_Translations::text_start_point(),
+						WBTM_Translations::text_pickup_point(), WBTM_Translations::text_drop_off_point(),
+						'_wbtm_bp', '_wbtm_dp', '_wbtm_bp_time', '_wbtm_dp_time', '_wbtm_start_point', '_wbtm_start_time', '_wbtm_pickup_point', '_wbtm_drop_off_point',
+					);
+				}
+				return in_array((string) $meta->key, $keys, true) ? WBTM_Functions::order_meta_text($meta->value) : $display_value;
 			}
 			/**
 			 * Let WooCommerce compare complete booking lines instead of only product IDs.
@@ -456,8 +484,10 @@
 						if ($ex_service_price < 0) {
 							$ex_service_price = 0;
 						}
-						$pickup_point = isset($_POST['wbtm_pickup_point']) ? sanitize_text_field(wp_unslash($_POST['wbtm_pickup_point'])) : '';
-						$drop_off_point = isset($_POST['wbtm_drop_off_point']) ? sanitize_text_field(wp_unslash($_POST['wbtm_drop_off_point'])) : '';
+						// Only a pickup / drop-off point configured for this bus at the booked stops is
+						// kept (the configured value is stored); anything else the visitor posts is dropped.
+						$pickup_point = WBTM_Functions::resolve_point_choice($post_id, $bp, isset($_POST['wbtm_pickup_point']) ? wp_unslash($_POST['wbtm_pickup_point']) : '', $bp_time); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated against the bus's configured points.
+						$drop_off_point = WBTM_Functions::resolve_point_choice($post_id, $dp, isset($_POST['wbtm_drop_off_point']) ? wp_unslash($_POST['wbtm_drop_off_point']) : '', $bp_time, true); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- validated against the bus's configured points.
 						$point_surcharge = max(
 							0.0,
 							(float) apply_filters(
@@ -478,8 +508,11 @@
 						// Ensure total_price is valid
 						$total_price = max(0, floatval($total_price));
 						$cart_item_data['wbtm_bus_id'] = $post_id;
-						$cart_item_data['wbtm_start_point'] = isset($_POST['wbtm_start_point']) ? sanitize_text_field(wp_unslash($_POST['wbtm_start_point'])) : '';
-						$cart_item_data['wbtm_start_time'] = isset($_POST['wbtm_start_time']) ? sanitize_text_field(wp_unslash($_POST['wbtm_start_time'])) : '';
+						// Starting point/time come from the bus's stored route, not the posted form
+						// fields: they label the order and key the seat inventory of the run.
+						$trip_origin = WBTM_Functions::resolve_trip_origin($post_id, $bp, $dp, $bp_time, WBTM_Functions::get_requested_price_leg());
+						$cart_item_data['wbtm_start_point'] = $trip_origin['start_point'];
+						$cart_item_data['wbtm_start_time'] = $trip_origin['start_time'];
 						$cart_item_data['wbtm_bp_place'] = $bp;
 						$cart_item_data['wbtm_bp_time'] = $bp_time;
 						$cart_item_data['wbtm_dp_place'] = $dp;
@@ -898,11 +931,12 @@
 					//==============//
 					$bp_place = array_key_exists('wbtm_bp_place', $values) ? $values['wbtm_bp_place'] : '';
 					$bp_time = array_key_exists('wbtm_bp_time', $values) ? $values['wbtm_bp_time'] : '';
-					$item->add_meta_data(WBTM_Translations::text_bp(), $bp_place . '(' . WBTM_Global_Function::date_format($bp_time, 'full') . ')');
+					// Visible meta is printed by WooCommerce through wp_kses_post(); store it as text.
+					$item->add_meta_data(WBTM_Translations::text_bp(), WBTM_Functions::order_meta_text($bp_place . '(' . WBTM_Global_Function::date_format($bp_time, 'full') . ')'));
 					//==============//
 					$dp_place = array_key_exists('wbtm_dp_place', $values) ? $values['wbtm_dp_place'] : '';
 					$dp_time = array_key_exists('wbtm_dp_time', $values) ? $values['wbtm_dp_time'] : '';
-					$item->add_meta_data(WBTM_Translations::text_dp(), $dp_place . '(' . WBTM_Global_Function::date_format($dp_time, 'full') . ')');
+					$item->add_meta_data(WBTM_Translations::text_dp(), WBTM_Functions::order_meta_text($dp_place . '(' . WBTM_Global_Function::date_format($dp_time, 'full') . ')'));
 					if (isset($values['wbtm_booking_mode']) && $values['wbtm_booking_mode'] === 'full_bus') {
 						$item->add_meta_data(esc_html__('Booking Type', 'bus-ticket-booking-with-seat-reservation'), esc_html__('Full Bus', 'bus-ticket-booking-with-seat-reservation'));
 						$full_bus_base_price = array_key_exists('wbtm_full_bus_base_price', $values) ? (float) $values['wbtm_full_bus_base_price'] : 0;
@@ -919,19 +953,23 @@
 						}
 					}
 					//==============//
-					$start_point = array_key_exists('wbtm_start_point', $values) ? $values['wbtm_start_point'] : '';
-					$start_time = array_key_exists('wbtm_start_time', $values) ? $values['wbtm_start_time'] : '';
+					// Starting point and pickup / drop-off are re-checked against the bus here too, so a
+					// cart saved before this check existed (or any other caller) can't store other text.
+					$item_price_leg = array_key_exists('wbtm_price_leg', $values) && $values['wbtm_price_leg'] === 'return' ? 'return' : 'outbound';
+					$trip_origin = WBTM_Functions::resolve_trip_origin($post_id, $bp_place, $dp_place, $bp_time, $item_price_leg);
+					$start_point = $trip_origin['start_point'];
+					$start_time = $trip_origin['start_time'];
 					if ($bp_place != $start_point) {
-						$item->add_meta_data(WBTM_Translations::text_start_point(), $start_point . '(' . WBTM_Global_Function::date_format($start_time, 'full') . ')');
+						$item->add_meta_data(WBTM_Translations::text_start_point(), WBTM_Functions::order_meta_text($start_point . '(' . WBTM_Global_Function::date_format($start_time, 'full') . ')'));
 					}
 					//==============//
-					$pickup_point = array_key_exists('wbtm_pickup_point', $values) ? $values['wbtm_pickup_point'] : '';
+					$pickup_point = WBTM_Functions::resolve_point_choice($post_id, $bp_place, array_key_exists('wbtm_pickup_point', $values) ? $values['wbtm_pickup_point'] : '', $bp_time);
 					if ($pickup_point) {
-						$item->add_meta_data(WBTM_Translations::text_pickup_point(), $pickup_point);
+						$item->add_meta_data(WBTM_Translations::text_pickup_point(), WBTM_Functions::order_meta_text($pickup_point));
 					}
-					$drop_off_point = array_key_exists('wbtm_drop_off_point', $values) ? $values['wbtm_drop_off_point'] : '';
+					$drop_off_point = WBTM_Functions::resolve_point_choice($post_id, $dp_place, array_key_exists('wbtm_drop_off_point', $values) ? $values['wbtm_drop_off_point'] : '', $bp_time, true);
 					if ($drop_off_point) {
-						$item->add_meta_data(WBTM_Translations::text_drop_off_point(), $drop_off_point);
+						$item->add_meta_data(WBTM_Translations::text_drop_off_point(), WBTM_Functions::order_meta_text($drop_off_point));
 					}
 					//==============//
 					// Enhanced by Shahnur Alam - 2025-10-08
