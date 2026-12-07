@@ -2,7 +2,7 @@
 Contributors: magepeopleteam, aamahin, raselsha
 Tags: bus ticket booking with seat reservation,bus ticket booking for wordpress, woocommerce seat reservation for wordpress woocommerce
 Requires at least: 4.5
-Stable tag: 6.0.1
+Stable tag: 6.0.2
 Tested up to: 6.9
 Requires PHP: 7.0
 License: GPLv2 or later
@@ -196,6 +196,12 @@ Appneck SDK **does not gather any data by default.** The SDK only starts gatheri
 Learn more about how [Appneck collects and uses this data](https://appneck.com/privacy-policy/).
 
 == Changelog ==
+
+= 6.0.2 =
+* New: Pickup point directions, seat release on partial refund, seat holds for on-hold orders, single-seat status and a group seat finder.
+* Fix: Search, seat plan, checkout, bus editor, analytics, CSV export and REST API gaps.
+* Fix (security): Pickup point, drop-off point and starting point are now taken from the bus settings, and order screens print them as plain text.
+* Fix (security): Bus details, the single bus page and the app API no longer show password-protected bus content or non-bus posts.
 
 = 6.0.1 =
 * New: Add hooks and enforcement for PRO per-stop and pair On/Off controls.

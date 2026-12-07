@@ -3041,5 +3041,149 @@ if ( ! defined( 'ABSPATH' ) ) { die; }
 				return $details;
 			}
 
+			/**
+			 * Map a submitted pickup / drop-off choice onto a point configured for this bus.
+			 *
+			 * Only points configured for the given boarding (pickup) or dropping (drop-off) stop
+			 * are accepted. The value returned is rebuilt from the bus settings, never copied from
+			 * the request: the "<point> <time>" option the booking form sends, the same value as
+			 * the app API offers it, or the bare point name. Anything else resolves to ''.
+			 *
+			 * @param int    $post_id   Bus ID.
+			 * @param string $place     Boarding stop (pickup) or dropping stop (drop-off).
+			 * @param mixed  $submitted Value from the request or cart.
+			 * @param string $date      Boarding date or date-time of the journey; only the day is used.
+			 * @param bool   $drop_off  True to resolve a drop-off point.
+			 * @return string Configured value, or '' when the submission is not offered for this stop.
+			 */
+			public static function resolve_point_choice( $post_id, $place, $submitted, $date = '', $drop_off = false ) {
+				if ( ! is_scalar( $submitted ) ) {
+					return '';
+				}
+				$submitted = sanitize_text_field( (string) $submitted );
+				if ( '' === $submitted ) {
+					return '';
+				}
+				$choices = self::point_choices( (int) $post_id, $place, $date, (bool) $drop_off );
+				$key     = strtolower( $submitted );
+				return isset( $choices[ $key ] ) ? $choices[ $key ] : '';
+			}
+
+			/**
+			 * Every value that may be submitted for one stop's pickup (or drop-off) points.
+			 *
+			 * @return array<string, string> Lower-cased submittable value => configured value to store.
+			 */
+			private static function point_choices( $post_id, $place, $date, $drop_off ) {
+				$choices = array();
+				$place   = strtolower( trim( (string) $place ) );
+				if ( $post_id <= 0 || '' === $place ) {
+					return $choices;
+				}
+				$groups = WBTM_Global_Function::get_post_info( $post_id, $drop_off ? 'wbtm_drop_off_point' : 'wbtm_pickup_point', array() );
+				if ( ! is_array( $groups ) ) {
+					return $choices;
+				}
+				$stop_key = $drop_off ? 'dp_point' : 'bp_point';
+				$rows_key = $drop_off ? 'drop_off_info' : 'pickup_info';
+				$name_key = $drop_off ? 'drop_off_point' : 'pickup_point';
+				$ts       = $date ? strtotime( (string) $date ) : false;
+				$day      = $ts ? gmdate( 'Y-m-d', $ts ) : '';
+				foreach ( $groups as $group ) {
+					if ( ! is_array( $group ) || strtolower( trim( (string) ( $group[ $stop_key ] ?? '' ) ) ) !== $place ) {
+						continue;
+					}
+					foreach ( (array) ( $group[ $rows_key ] ?? array() ) as $row ) {
+						$name = is_array( $row ) ? sanitize_text_field( (string) ( $row[ $name_key ] ?? '' ) ) : '';
+						if ( '' === $name ) {
+							continue;
+						}
+						$values = array( $name );
+						if ( '' !== $day ) {
+							$time = (string) ( $row['time'] ?? '' );
+							// Option value of templates/layout/pickup_point.php and drop_off_point.php.
+							$values[] = $name . ' ' . WBTM_Global_Function::date_format( gmdate( 'Y-m-d H:i', strtotime( $day . ' ' . $time ) ), 'time' );
+							// Value listed by WBTM_App_Inventory::points().
+							if ( '' !== $time ) {
+								$values[] = $name . ' ' . WBTM_Global_Function::date_format( $day . ' ' . $time, 'time' );
+							}
+						}
+						foreach ( $values as $value ) {
+							$value = sanitize_text_field( $value );
+							$key   = strtolower( $value );
+							if ( '' !== $value && ! isset( $choices[ $key ] ) ) {
+								$choices[ $key ] = $value;
+							}
+						}
+					}
+				}
+				return $choices;
+			}
+
+			/**
+			 * Starting point (first stop of the run) and its departure time for a booked leg,
+			 * taken from the bus's stored route, never from the request.
+			 *
+			 * @param int    $post_id   Bus ID.
+			 * @param string $bp        Boarding stop.
+			 * @param string $dp        Dropping stop.
+			 * @param string $bp_time   Boarding date-time.
+			 * @param string $price_leg 'outbound' or 'return'.
+			 * @return array{start_point: string, start_time: string}
+			 */
+			public static function resolve_trip_origin( $post_id, $bp, $dp, $bp_time, $price_leg = 'outbound' ) {
+				$post_id   = (int) $post_id;
+				$bp        = (string) $bp;
+				$dp        = (string) $dp;
+				$ts        = $bp_time ? strtotime( (string) $bp_time ) : false;
+				$price_leg = 'return' === $price_leg ? 'return' : 'outbound';
+				$origin    = array( 'start_point' => $bp, 'start_time' => $ts ? gmdate( 'Y-m-d H:i', $ts ) : '' );
+				if ( $post_id <= 0 || '' === $bp || '' === $dp ) {
+					return $origin;
+				}
+				// The same lookup the booking form uses for its hidden start fields.
+				$info = $ts ? self::get_bus_all_info( $post_id, gmdate( 'Y-m-d', $ts ), $bp, $dp, $price_leg ) : array();
+				if ( ! empty( $info['start_point'] ) ) {
+					return array( 'start_point' => (string) $info['start_point'], 'start_time' => (string) $info['start_time'] );
+				}
+				// Sales closed, or a counter order: the stored route still names the origin. Its time
+				// is the run whose boarding stop leaves at $bp_time (the run may start the day before).
+				$route = self::resolve_route_infos_for_od_pair( $post_id, $bp, $dp );
+				if ( ! is_array( $route ) || empty( $route ) ) {
+					return $origin;
+				}
+				$first = reset( $route );
+				if ( is_array( $first ) && ! empty( $first['place'] ) ) {
+					$origin['start_point'] = (string) $first['place'];
+				}
+				if ( $ts ) {
+					foreach ( array( gmdate( 'Y-m-d', $ts ), gmdate( 'Y-m-d', $ts - DAY_IN_SECONDS ) ) as $run_day ) {
+						foreach ( self::get_route_all_date_info( $post_id, array( $run_day ), $route ) as $run ) {
+							foreach ( (array) $run as $stop ) {
+								if ( strtolower( (string) ( $stop['place'] ?? '' ) ) === strtolower( $bp ) && strtotime( (string) ( $stop['time'] ?? '' ) ) === $ts ) {
+									return array( 'start_point' => (string) $run[0]['place'], 'start_time' => (string) $run[0]['time'] );
+								}
+							}
+						}
+					}
+				}
+				return $origin;
+			}
+
+			/**
+			 * Text for a visible WooCommerce order item meta line.
+			 *
+			 * WooCommerce prints these values through wp_kses_post(), which rebuilds markup such
+			 * as "< b>" into a real tag, so &, < and > are stored as entities. Quotes stay literal:
+			 * WooCommerce's plain-text emails delete entities like &#039; ("St Mary's" would read
+			 * "St Marys"), while &amp;, &lt; and &gt; are decoded there.
+			 *
+			 * @param mixed $text Value to show.
+			 * @return string
+			 */
+			public static function order_meta_text( $text ) {
+				return htmlspecialchars( is_scalar( $text ) ? (string) $text : '', ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8', false );
+			}
+
 		}
 	}
