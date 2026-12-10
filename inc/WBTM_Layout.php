@@ -577,7 +577,7 @@
 						$start_key = $key > 2 ? $key - 2 : 0;
 						$start_key = $total_date - 3 <= $key ? max(0, $total_date - 6) : $start_key;
 						$all_dates = array_slice($all_dates, $start_key, 6);
-						$avail_map = ($post_id > 0 && method_exists('WBTM_Functions', 'bus_availability_map'))
+						$avail_map = ($post_id > 0 && is_callable(array('WBTM_Functions', 'bus_availability_map')))
 							? WBTM_Functions::bus_availability_map($post_id, $route_from, $route_to, current_time('Y-m-d'))
 							: array();
 						?>
