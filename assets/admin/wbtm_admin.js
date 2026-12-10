@@ -280,6 +280,29 @@
 //==========Pickup settings=================//
 (function ($) {
     "use strict";
+    /**
+     * Give the boarding/dropping group template a fresh id for the next
+     * "Add More Point" click. The save handler reads every column of a group
+     * (point, time, gate, landmark, map URL and add-on fields such as the PRO
+     * fee) by that group's id, so every [name] carrying the old id is re-keyed,
+     * not just the point and time. Re-keying only those left gate/landmark/map
+     * on the previous id, and the second new group lost them on save.
+     */
+    function wbtm_rekey_point_group(target_item, id_field) {
+        let id_input = target_item.find('[name="' + id_field + '"]');
+        let old_key = "[" + String(id_input.val() || "") + "]";
+        let new_id = "n" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+        id_input.val(new_id);
+        if (old_key === "[]") {
+            return;
+        }
+        target_item.find("[name]").each(function () {
+            let name = this.getAttribute("name");
+            if (name.indexOf(old_key) !== -1) {
+                this.setAttribute("name", name.split(old_key).join("[" + new_id + "]"));
+            }
+        });
+    }
     $(document).on("click", ".wbtm_add_group_pickup", function () {
         let parent = $(this).closest(".wbtm_settings_area");
         let target_item = $(this)
@@ -287,17 +310,7 @@
             .find(" .wbtm_hidden_item");
         let item = target_item.html();
         wbtm_load_sortable_datepicker(parent, item);
-        let unique_id = Math.floor(Math.random() * 9999 + 9999);
-        target_item.find('[name="wbtm_pickup_unique_id[]"]').val(unique_id);
-        target_item
-            .find('[name*="wbtm_bp_pickup"]')
-            .attr("name", "wbtm_bp_pickup[" + unique_id + "]");
-        target_item
-            .find('[name*="wbtm_pickup_name"]')
-            .attr("name", "wbtm_pickup_name[" + unique_id + "][]");
-        target_item
-            .find('[name*="wbtm_pickup_time"]')
-            .attr("name", "wbtm_pickup_time[" + unique_id + "][]");
+        wbtm_rekey_point_group(target_item, "wbtm_pickup_unique_id[]");
     });
     $(document).on("click", ".wbtm_add_group_drop_off", function () {
         let parent = $(this).closest(".wbtm_settings_area");
@@ -306,17 +319,7 @@
             .find(" .wbtm_hidden_item");
         let item = target_item.html();
         wbtm_load_sortable_datepicker(parent, item);
-        let unique_id = Math.floor(Math.random() * 9999 + 9999);
-        target_item.find('[name="wbtm_drop_off_unique_id[]"]').val(unique_id);
-        target_item
-            .find('[name*="wbtm_dp_pickup"]')
-            .attr("name", "wbtm_dp_pickup[" + unique_id + "]");
-        target_item
-            .find('[name*="wbtm_drop_off_name"]')
-            .attr("name", "wbtm_drop_off_name[" + unique_id + "][]");
-        target_item
-            .find('[name*="wbtm_drop_off_time"]')
-            .attr("name", "wbtm_drop_off_time[" + unique_id + "][]");
+        wbtm_rekey_point_group(target_item, "wbtm_drop_off_unique_id[]");
     });
 })(jQuery);
 //==========Auto-fill Pickup/Drop-Off Info from a stop's "Under Bus Stop"=================//
