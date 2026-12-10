@@ -1381,8 +1381,10 @@ if ( ! defined( 'ABSPATH' ) ) { die; }
 			 * booking query. Mirrors get_bus_all_info()'s seat-count rules exactly
 			 * (seat-plan: max(distinct booked seats, total booked units); else total units).
 			 * Only dates that have bookings appear in the map.
+			 *
+			 * Public: WBTM_Layout::next_date_suggestion() reads it for the "N left" date strip.
 			 */
-			private static function bus_availability_map( $post_id, $start, $end, $min_date ) {
+			public static function bus_availability_map( $post_id, $start, $end, $min_date ) {
 				$map = [];
 				$seat_type = WBTM_Global_Function::get_post_info( $post_id, 'wbtm_seat_type_conf' );
 				if ( $seat_type == 'wbtm_seat_plan' && class_exists( 'WBTM_Seat_Configuration' ) ) {
