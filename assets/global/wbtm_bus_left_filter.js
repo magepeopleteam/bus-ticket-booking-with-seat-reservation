@@ -88,6 +88,12 @@
                 var $details = $bus.next('.wbtm_bus_details');
                 if (showBus) {
                     $bus.stop(true, true).show();
+                    // Undo the display:none the branch below put on the details
+                    // panel when this card was filtered out. Left in place, "Book
+                    // Seat" loads the seat plan into a panel nobody can see.
+                    // Clearing the inline style (not .show()) leaves an untouched
+                    // panel exactly as the stylesheet renders it.
+                    $details.stop(true, true).css('display', '');
                 } else {
                     $bus.stop(true, true).hide();
                     // The AJAX-loaded details panel is a separate sibling. Hiding
