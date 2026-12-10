@@ -9,6 +9,11 @@
  * The group markup is rendered by the real WBTM_Settings_Pickup_Point methods (WordPress
  * functions stubbed); an add-on cell is printed through the *_item_fields hooks like PRO does.
  *
+ * Also: every field in a row carries its own label (the rows used to rely on placeholders the
+ * narrow columns cut to "Gat / Lan / Map"), pickup rows get the two-line class that puts
+ * gate / landmark / map URL on their own line, and a group labels its boarding / dropping
+ * point for the stacked narrow-screen layout.
+ *
  * npm install --prefix /tmp/wbtm-filter-qa jsdom@26 --ignore-scripts
  * NODE_PATH=/tmp/wbtm-filter-qa/node_modules node --test tests/point-group-rekey.test.cjs
  */
@@ -26,8 +31,8 @@ const markup = JSON.parse(execFileSync('php', ['-r', `
 define('ABSPATH', __DIR__);
 function add_action(...$args) {}
 function do_action($hook, ...$args) {
-    if ($hook === 'wbtm_pickup_point_item_fields') { echo '<td><input name="wbtm_pickup_fee[' . $args[0] . '][]"></td>'; }
-    if ($hook === 'wbtm_drop_off_point_item_fields') { echo '<td><input name="wbtm_drop_off_fee[' . $args[0] . '][]"></td>'; }
+    if ($hook === 'wbtm_pickup_point_item_fields') { echo '<td><label><span class="wbtm_point_label">Fee</span><input name="wbtm_pickup_fee[' . $args[0] . '][]"></label></td>'; }
+    if ($hook === 'wbtm_drop_off_point_item_fields') { echo '<td><label><span class="wbtm_point_label">Fee</span><input name="wbtm_drop_off_fee[' . $args[0] . '][]"></label></td>'; }
 }
 function esc_attr($v) { return htmlspecialchars((string) $v, ENT_QUOTES); }
 function esc_html($v) { return htmlspecialchars((string) $v, ENT_QUOTES); }
@@ -107,5 +112,30 @@ for (const [kind, idField, addOn] of [
 			}
 			assert.ok(names.includes(`${addOn}[${id}][]`), `add-on field keyed to group ${id}`);
 		}
+	});
+}
+
+for (const [kind, groupLabel, rowLabels, details] of [
+	['pickup', 'Boarding Point', ['text_pickup_point', 'Time', 'Gate / Bay', 'Landmark', 'Map URL', 'Fee'], true],
+	['drop', 'Dropping Point', ['text_drop_off_point', 'Time', 'Fee'], false],
+]) {
+	test(`${kind}: every field is labelled, on existing and newly added groups`, async () => {
+		const $ = await page(kind);
+		$('.wbtm_add_group_pickup, .wbtm_add_group_drop_off').first().trigger('click');
+		$('.ovAuto > table > tbody.wbtm_item_insert > tr').last().find('.wbtm_add_item').first().trigger('click');
+		const groupRows = $('.ovAuto > table > tbody.wbtm_item_insert > tr');
+		assert.equal(groupRows.length, 2, 'existing group plus a new one');
+		groupRows.each(function () {
+			const group = $(this);
+			assert.ok(group.hasClass('wbtm_point_group'), 'group row is marked for the stacked layout');
+			assert.equal(group.find('> td.wbtm_point_group_stop .wbtm_point_group_label').text().trim(), groupLabel, 'group point labelled');
+			const row = group.find('tbody.wbtm_item_insert > tr').first();
+			assert.ok(row.hasClass('wbtm_point_row'), 'row is marked for the wrapping layout');
+			assert.equal(row.hasClass('wbtm_point_row_details'), details, 'two-line class only where gate / landmark / map exist');
+			const cells = row.children('td').not('.wbtm_point_cell_actions');
+			const labels = cells.map(function () { return $(this).find('label > span.wbtm_point_label').first().text().trim(); }).get();
+			assert.deepEqual(Array.from(labels), rowLabels, 'one label per field, in order, add-on field included');
+			assert.equal(row.children('td.wbtm_point_cell_actions').length, 1, 'buttons in their own cell');
+		});
 	});
 }

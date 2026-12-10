@@ -1175,6 +1175,30 @@ button.wbtm-bme__btn.wbtm-bme__btn--primary.wbtm-bme__split-caret{
 }
 .wbtm-bme.wbtm_style [data-bme-panel="advanced"] .wbtm_settings_area td .wbtm_settings_area tbody td{padding:5px 8px;font-size:12px;}
 
+/* Pickup / drop-off rows and groups are laid out as wrapping fields in wbtm_admin.css
+   (.wbtm_point_row / .wbtm_point_group). Cancel the table-cell padding, borders and
+   1% action width above for the cells that are now flex / grid items. */
+.wbtm-bme.wbtm_style [data-bme-panel="advanced"] .wbtm_settings_area tr.wbtm_point_row.wbtm_remove_area > td{
+	padding:0;border:0;
+}
+.wbtm-bme.wbtm_style [data-bme-panel="advanced"] .wbtm_settings_area tr.wbtm_point_row.wbtm_remove_area > td._w_100{width:auto;}
+.wbtm-bme.wbtm_style [data-bme-panel="advanced"] .wbtm_settings_area tr.wbtm_point_row.wbtm_remove_area{
+	border-bottom:1px solid var(--band-line);
+}
+.wbtm-bme.wbtm_style [data-bme-panel="advanced"] .wbtm_settings_area tr.wbtm_point_row.wbtm_remove_area:last-child{border-bottom:0;}
+.wbtm-bme.wbtm_style [data-bme-panel="advanced"] .wbtm_settings_area label > span.wbtm_point_label{
+	font-size:11px;color:var(--ink-2);
+}
+@container wbtm-points (max-width: 720px){
+	.wbtm-bme.wbtm_style [data-bme-panel="advanced"] .wbtm_settings_area tr.wbtm_point_group.wbtm_remove_area > td{
+		padding:0;border:0;width:auto;
+	}
+	.wbtm-bme.wbtm_style [data-bme-panel="advanced"] .wbtm_settings_area tr.wbtm_point_group.wbtm_remove_area{
+		border-bottom:1px solid var(--band-line);
+	}
+	.wbtm-bme.wbtm_style [data-bme-panel="advanced"] .wbtm_settings_area tr.wbtm_point_group.wbtm_remove_area:last-child{border-bottom:0;}
+}
+
 /* ---- Step 4 section headers: clean flat style — colored bottom border, no accent bar ---- */
 .wbtm-bme.wbtm_style [data-bme-panel="advanced"] [class*="_bgLight"]{
 	background:#fff;border:1px solid var(--line);border-bottom:2px solid var(--brand);

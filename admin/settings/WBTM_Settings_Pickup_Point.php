@@ -116,8 +116,8 @@
                                         </div>
                                     </div>
                                     <div class="_dLayout">
-                                        <div class="ovAuto">
-                                            <table>
+                                        <div class="ovAuto wbtm_point_groups">
+                                            <table class="wbtm_point_group_table">
                                                 <thead>
                                                 <tr>
                                                     <th><?php esc_html_e('Boarding Point', 'bus-ticket-booking-with-seat-reservation'); ?></th>
@@ -164,9 +164,10 @@
 				if (sizeof($bp_points) > 0 && sizeof($pickup_points) > 0) {
 					$unique_name = uniqid();
 					?>
-                    <tr class="wbtm_remove_area">
-                        <td>
+                    <tr class="wbtm_remove_area wbtm_point_group">
+                        <td class="wbtm_point_group_stop">
                             <label>
+                                <span class="wbtm_point_label wbtm_point_group_label"><?php esc_html_e('Boarding Point', 'bus-ticket-booking-with-seat-reservation'); ?></span>
                                 <input type="hidden" name="wbtm_pickup_unique_id[]" value="<?php echo esc_attr($unique_name); ?>"/>
                                 <select name="wbtm_bp_pickup[<?php echo esc_attr($unique_name); ?>]" class='formControl'>
                                     <option selected disabled><?php echo esc_html(WBTM_Translations::text_please_select() . ' ' . WBTM_Translations::text_bp()); ?></option>
@@ -176,9 +177,9 @@
                                 </select>
                             </label>
                         </td>
-                        <td colspan="3">
+                        <td colspan="3" class="wbtm_point_group_points">
                             <div class="wbtm_settings_area">
-                                <table>
+                                <table class="wbtm_point_rows">
                                     <tbody class="wbtm_sortable_area wbtm_item_insert">
 									<?php if (sizeof($pickup_infos) > 0) { ?>
 										<?php foreach ($pickup_infos as $pickup_info) { ?>
@@ -197,7 +198,7 @@
                                 </div>
                             </div>
                         </td>
-                        <td class="_w_100"><?php WBTM_Custom_Layout::move_remove_button(); ?></td>
+                        <td class="_w_100 wbtm_point_group_actions"><?php WBTM_Custom_Layout::move_remove_button(); ?></td>
                     </tr>
 					<?php
 				}
@@ -209,9 +210,16 @@
 				$bp_landmark = array_key_exists('landmark', $pickup_info) ? $pickup_info['landmark'] : '';
 				$bp_map_url = array_key_exists('map_url', $pickup_info) ? $pickup_info['map_url'] : '';
 				?>
-                <tr class="wbtm_remove_area">
-                    <td>
+				<?php
+				// One labelled field per cell. wbtm_admin.css wraps the row onto two lines
+				// (point, time, add-on cells, buttons / gate, landmark, map URL) instead of
+				// squeezing seven inputs into one line. The cells stay plain <td>s so the
+				// add / remove / drag-sort JS and add-on cells keep working unchanged.
+				?>
+                <tr class="wbtm_remove_area wbtm_point_row wbtm_point_row_details">
+                    <td class="wbtm_point_cell_main">
                         <label>
+                            <span class="wbtm_point_label"><?php echo esc_html(WBTM_Translations::text_pickup_point()); ?></span>
                             <select name="wbtm_pickup_name[<?php echo esc_attr($unique_name); ?>][]" class='formControl'>
                                 <option selected disabled><?php echo esc_html(WBTM_Translations::text_please_select() . ' ' . WBTM_Translations::text_pickup_point()); ?></option>
 								<?php foreach ($pickup_points as $pickup_point) { ?>
@@ -220,22 +228,32 @@
                             </select>
                         </label>
                     </td>
-                    <td>
-                        <label class="_mR">
+                    <td class="wbtm_point_cell_time">
+                        <label>
+                            <span class="wbtm_point_label"><?php esc_html_e('Time', 'bus-ticket-booking-with-seat-reservation'); ?></span>
                             <input type="time" name="wbtm_pickup_time[<?php echo esc_attr($unique_name); ?>][]" class='formControl' value="<?php echo esc_attr($bp_time); ?>"/>
                         </label>
                     </td>
-                    <td>
-                        <input type="text" name="wbtm_pickup_gate[<?php echo esc_attr($unique_name); ?>][]" class="formControl" placeholder="<?php esc_attr_e('Gate / Bay', 'bus-ticket-booking-with-seat-reservation'); ?>" value="<?php echo esc_attr($bp_gate); ?>"/>
+                    <td class="wbtm_point_detail">
+                        <label>
+                            <span class="wbtm_point_label"><?php esc_html_e('Gate / Bay', 'bus-ticket-booking-with-seat-reservation'); ?></span>
+                            <input type="text" name="wbtm_pickup_gate[<?php echo esc_attr($unique_name); ?>][]" class="formControl" placeholder="<?php esc_attr_e('e.g. Hotel lobby, Counter B', 'bus-ticket-booking-with-seat-reservation'); ?>" value="<?php echo esc_attr($bp_gate); ?>"/>
+                        </label>
                     </td>
-                    <td>
-                        <input type="text" name="wbtm_pickup_landmark[<?php echo esc_attr($unique_name); ?>][]" class="formControl" placeholder="<?php esc_attr_e('Landmark', 'bus-ticket-booking-with-seat-reservation'); ?>" value="<?php echo esc_attr($bp_landmark); ?>"/>
+                    <td class="wbtm_point_detail">
+                        <label>
+                            <span class="wbtm_point_label"><?php esc_html_e('Landmark', 'bus-ticket-booking-with-seat-reservation'); ?></span>
+                            <input type="text" name="wbtm_pickup_landmark[<?php echo esc_attr($unique_name); ?>][]" class="formControl" placeholder="<?php esc_attr_e('e.g. Opposite the 7-Eleven', 'bus-ticket-booking-with-seat-reservation'); ?>" value="<?php echo esc_attr($bp_landmark); ?>"/>
+                        </label>
                     </td>
-                    <td>
-                        <input type="url" name="wbtm_pickup_map_url[<?php echo esc_attr($unique_name); ?>][]" class="formControl" placeholder="<?php esc_attr_e('Map URL', 'bus-ticket-booking-with-seat-reservation'); ?>" value="<?php echo esc_attr($bp_map_url); ?>"/>
+                    <td class="wbtm_point_detail wbtm_point_detail_url">
+                        <label>
+                            <span class="wbtm_point_label"><?php esc_html_e('Map URL', 'bus-ticket-booking-with-seat-reservation'); ?></span>
+                            <input type="url" name="wbtm_pickup_map_url[<?php echo esc_attr($unique_name); ?>][]" class="formControl" placeholder="https://maps.app.goo.gl/..." value="<?php echo esc_attr($bp_map_url); ?>"/>
+                        </label>
                     </td>
 					<?php do_action('wbtm_pickup_point_item_fields', $unique_name, $pickup_info); ?>
-                    <td class="_w_100"><?php WBTM_Custom_Layout::move_remove_button(); ?></td>
+                    <td class="_w_100 wbtm_point_cell_actions"><?php WBTM_Custom_Layout::move_remove_button(); ?></td>
                 </tr>
 				<?php
 			}
@@ -284,8 +302,8 @@
                                         </div>
                                     </div>
                                     <div class="_dLayout">
-                                        <div class="ovAuto">
-                                            <table>
+                                        <div class="ovAuto wbtm_point_groups">
+                                            <table class="wbtm_point_group_table">
                                                 <thead>
                                                 <tr>
                                                     <th><?php esc_html_e('Dropping Point', 'bus-ticket-booking-with-seat-reservation'); ?></th>
@@ -332,9 +350,10 @@
 				if (sizeof($dp_points) > 0 && sizeof($drop_off_points) > 0) {
 					$unique_name = uniqid();
 					?>
-                    <tr class="wbtm_remove_area">
-                        <td>
+                    <tr class="wbtm_remove_area wbtm_point_group">
+                        <td class="wbtm_point_group_stop">
                             <label>
+                                <span class="wbtm_point_label wbtm_point_group_label"><?php esc_html_e('Dropping Point', 'bus-ticket-booking-with-seat-reservation'); ?></span>
                                 <input type="hidden" name="wbtm_drop_off_unique_id[]" value="<?php echo esc_attr($unique_name); ?>"/>
                                 <select name="wbtm_dp_pickup[<?php echo esc_attr($unique_name); ?>]" class='formControl'>
                                     <option selected disabled><?php echo esc_html(WBTM_Translations::text_please_select() . ' ' . WBTM_Translations::text_dp()); ?></option>
@@ -344,9 +363,9 @@
                                 </select>
                             </label>
                         </td>
-                        <td colspan="3">
+                        <td colspan="3" class="wbtm_point_group_points">
                             <div class="wbtm_settings_area">
-                                <table>
+                                <table class="wbtm_point_rows">
                                     <tbody class="wbtm_sortable_area wbtm_item_insert">
 									<?php if (sizeof($drop_off_infos) > 0) { ?>
 										<?php foreach ($drop_off_infos as $drop_off_info) { ?>
@@ -365,7 +384,7 @@
                                 </div>
                             </div>
                         </td>
-                        <td class="_w_100"><?php WBTM_Custom_Layout::move_remove_button(); ?></td>
+                        <td class="_w_100 wbtm_point_group_actions"><?php WBTM_Custom_Layout::move_remove_button(); ?></td>
                     </tr>
 					<?php
 				}
@@ -374,9 +393,10 @@
 				$dp_point = array_key_exists('drop_off_point', $drop_off_info) ? $drop_off_info['drop_off_point'] : '';
 				$dp_time = array_key_exists('time', $drop_off_info) ? $drop_off_info['time'] : '';
 				?>
-                <tr class="wbtm_remove_area">
-                    <td>
+                <tr class="wbtm_remove_area wbtm_point_row">
+                    <td class="wbtm_point_cell_main">
                         <label>
+                            <span class="wbtm_point_label"><?php echo esc_html(WBTM_Translations::text_drop_off_point()); ?></span>
                             <select name="wbtm_drop_off_name[<?php echo esc_attr($unique_name); ?>][]" class='formControl'>
                                 <option selected disabled><?php echo esc_html(WBTM_Translations::text_please_select() . ' ' . WBTM_Translations::text_drop_off_point()); ?></option>
 								<?php foreach ($drop_off_points as $drop_off_point) { ?>
@@ -385,13 +405,14 @@
                             </select>
                         </label>
                     </td>
-                    <td>
-                        <label class="_mR">
+                    <td class="wbtm_point_cell_time">
+                        <label>
+                            <span class="wbtm_point_label"><?php esc_html_e('Time', 'bus-ticket-booking-with-seat-reservation'); ?></span>
                             <input type="time" name="wbtm_drop_off_time[<?php echo esc_attr($unique_name); ?>][]" class='formControl' value="<?php echo esc_attr($dp_time); ?>"/>
                         </label>
                     </td>
 					<?php do_action('wbtm_drop_off_point_item_fields', $unique_name, $drop_off_info); ?>
-                    <td class="_w_100"><?php WBTM_Custom_Layout::move_remove_button(); ?></td>
+                    <td class="_w_100 wbtm_point_cell_actions"><?php WBTM_Custom_Layout::move_remove_button(); ?></td>
                 </tr>
 				<?php
 			}
