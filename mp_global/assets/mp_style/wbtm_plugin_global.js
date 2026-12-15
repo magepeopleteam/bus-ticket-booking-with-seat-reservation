@@ -662,7 +662,9 @@ function wbtm_check_required(input) {
         $(this).val(n.replace(/\D/g, ''));
         return true;
     });
-    $(document).on('keyup change', '.wbtm_style .wbtm_price_validation', function () {
+    // Clean up on change only: while a number field holds "9." the browser reports "9",
+    // and writing that back on every keyup deleted the decimal point (9.99 saved as 999).
+    $(document).on('change', '.wbtm_style .wbtm_price_validation', function () {
         let n = $(this).val();
         $(this).val(n.replace(/[^\d.]/g, ''));
         return true;
