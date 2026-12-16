@@ -2,7 +2,7 @@
 Contributors: magepeopleteam, aamahin, raselsha
 Tags: bus ticket booking with seat reservation,bus ticket booking for wordpress, woocommerce seat reservation for wordpress woocommerce
 Requires at least: 4.5
-Stable tag: 6.0.3
+Stable tag: 6.0.4
 Tested up to: 7.2
 Requires PHP: 7.0
 License: GPLv2 or later
@@ -196,6 +196,14 @@ Appneck SDK **does not gather any data by default.** The SDK only starts gatheri
 Learn more about how [Appneck collects and uses this data](https://appneck.com/privacy-policy/).
 
 == Changelog ==
+
+= 6.0.4 =
+* Fix: Single bus page no longer shows a critical error when "Show next Date In Search Result" is on and the page opens with a search.
+* Fix: Keep the decimal point when typing a ticket or extra service price.
+* Fix: Show a departure's seat panel again when the filter brings its card back.
+* Fix: Keep gate, landmark, map and add-on fields with a newly added boarding point.
+* Improvement: Pickup and drop-off rows are laid out as labelled fields that wrap on any screen.
+* Improvement: Tested up to WordPress 7.2.
 
 = 6.0.3 =
 * New: Add pickup directions, partial-refund release, on-hold seat holds, single-seat status, and group seat finder.
