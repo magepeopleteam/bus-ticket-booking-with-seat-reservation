@@ -330,6 +330,30 @@ if ( ! class_exists( 'WBTM_Cart_Helper' ) ) {
 			return $cabin_seats;
 		}
 
+		/**
+		 * A posted ticket or extra-service quantity as a whole number; 0 for anything else.
+		 *
+		 * The booking form's quantity boxes strip every non-digit before submit
+		 * (wbtm_number_validation) and the dropdown variant only offers whole numbers,
+		 * so a genuine request carries digits only. A loose `$qty > 0` test let a
+		 * forged "0.5" through (and "abc", which PHP 8 compares as a string); intval()
+		 * then stored 0 and the Standalone flow priced the booking at 0 while still
+		 * creating a seat for it. Callers skip any row that comes back below 1.
+		 *
+		 * @param mixed $raw Posted value (unslashed and sanitized), or an int from an internal caller.
+		 * @return int
+		 */
+		public static function posted_qty( $raw ) {
+			if ( is_int( $raw ) ) {
+				return max( 0, $raw );
+			}
+			if ( ! is_string( $raw ) ) {
+				return 0;
+			}
+			$raw = trim( $raw );
+			return preg_match( '/\A[0-9]+\z/', $raw ) ? (int) $raw : 0;
+		}
+
 		public static function get_cart_ticket_info( $post_id ) {
 			$ticket_info = [];
 			if ( isset( $_POST['wbtm_form_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['wbtm_form_nonce'] ) ), 'wbtm_form_nonce' ) ) {
@@ -431,7 +455,10 @@ if ( ! class_exists( 'WBTM_Cart_Helper' ) ) {
 					$count = 0;
 					if ( $total_types > 0 && is_array( $qty ) ) {
 						for ( $i = 0; $i < $total_types; $i++ ) {
-							if ( isset( $qty[ $i ] ) && $qty[ $i ] > 0 ) {
+							// Whole numbers only: a forged "0.5" used to pass a loose `> 0`
+							// test and be stored as intval() = 0, pricing the row at 0.
+							$row_qty = self::posted_qty( $qty[ $i ] ?? '' );
+							if ( $row_qty >= 1 ) {
 								$type = $passenger_type[ $i ] ?? '';
 								$ticket_name = WBTM_Functions::get_ticket_name( $type, $post_id );
 								$seat_price = WBTM_Functions::get_seat_price( $post_id, $start_place, $end_place, $type, false, $price_leg, '', null, $start_date );
@@ -443,7 +470,7 @@ if ( ! class_exists( 'WBTM_Cart_Helper' ) ) {
 								$ticket_info[ $count ]['seat_name'] = $ticket_name;
 								$ticket_info[ $count ]['ticket_type'] = $type;
 								$ticket_info[ $count ]['ticket_price'] = floatval( $seat_price );
-								$ticket_info[ $count ]['ticket_qty'] = intval( $qty[ $i ] );
+								$ticket_info[ $count ]['ticket_qty'] = $row_qty;
 								$ticket_info[ $count ]['date'] = $start_date ?? '';
 								$count++;
 							}
@@ -463,8 +490,15 @@ if ( ! class_exists( 'WBTM_Cart_Helper' ) ) {
 						unset( $ticket_info[ $k ] );
 						continue;
 					}
+					// Every consumer creates max( 1, qty ) seat records, so a row whose
+					// quantity is below one would hand out a seat it never charged for.
+					$row_qty = (int) ( $row['ticket_qty'] ?? 1 );
+					if ( $row_qty < 1 ) {
+						unset( $ticket_info[ $k ] );
+						continue;
+					}
 					$ticket_info[ $k ]['ticket_name']  = $row['ticket_name']  ?? $default_name;
-					$ticket_info[ $k ]['ticket_qty']   = $row['ticket_qty']   ?? 1;
+					$ticket_info[ $k ]['ticket_qty']   = $row_qty;
 					$ticket_info[ $k ]['ticket_price'] = $row['ticket_price'] ?? 0;
 				}
 				$ticket_info = array_values( $ticket_info );
@@ -480,11 +514,13 @@ if ( ! class_exists( 'WBTM_Cart_Helper' ) ) {
 				$service_qty = isset( $_POST['extra_service_qty'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['extra_service_qty'] ) ) : [];
 				if ( sizeof( $service_name ) > 0 ) {
 					for ( $i = 0; $i < count( $service_name ); $i++ ) {
-						if ( $service_qty[ $i ] > 0 ) {
+						// Same whole-number rule as ticket quantities (see posted_qty()).
+						$ex_qty = self::posted_qty( $service_qty[ $i ] ?? '' );
+						if ( $ex_qty >= 1 ) {
 							$name = $service_name[ $i ] ?? '';
 							$extra_service[ $i ]['name'] = $name;
 							$extra_service[ $i ]['price'] = WBTM_Functions::get_ex_service_price( $post_id, $name );
-							$extra_service[ $i ]['qty'] = $service_qty[ $i ];
+							$extra_service[ $i ]['qty'] = $ex_qty;
 							// Charging mode travels with the selection so every
 							// downstream consumer (cart, checkout recalc, standalone
 							// payment, order/e-voucher display, exports, reports) can

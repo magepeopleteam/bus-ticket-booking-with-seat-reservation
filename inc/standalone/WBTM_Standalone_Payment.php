@@ -334,9 +334,11 @@ if ( ! class_exists( 'WBTM_Standalone_Payment' ) ) {
 			$total = 0.0;
 			$passenger_count = 0;
 			foreach ( $ticket_infos as $ticket_info ) {
-				$qty = (int) ( $ticket_info['ticket_qty'] ?? 1 );
+				// The same quantity the record loop below creates seats for, so the
+				// total can never price fewer seats than are handed out.
+				$qty = max( 1, (int) ( $ticket_info['ticket_qty'] ?? 1 ) );
 				$total += (float) ( $ticket_info['ticket_price'] ?? 0 ) * $qty;
-				$passenger_count += max( 1, $qty );
+				$passenger_count += $qty;
 			}
 			$passenger_count = max( 1, $passenger_count );
 			foreach ( $extra_services as $service ) {
@@ -892,6 +894,8 @@ if ( ! class_exists( 'WBTM_Standalone_Payment' ) ) {
 			// leg, so for a round-trip group we sum ONE value per journey leg (departure +
 			// return) instead of per record — otherwise a multi-seat leg would multiply it.
 			$leg_totals     = array();
+			// Sum of each leg's own seat fares — the floor that leg's total is held to below.
+			$leg_fares      = array();
 			// Per-leg breakdown (outbound + return) so the checkout / confirmation UIs can
 			// show each journey's own route, date, bus and seats instead of one flat list.
 			$legs           = array();
@@ -922,6 +926,7 @@ if ( ! class_exists( 'WBTM_Standalone_Payment' ) ) {
 				if ( ! isset( $leg_totals[ $leg_key ] ) ) {
 					$leg_totals[ $leg_key ] = (float) get_post_meta( $id, 'wbtm_tp', true );
 				}
+				$leg_fares[ $leg_key ] = ( $leg_fares[ $leg_key ] ?? 0.0 ) + $ticket['price'];
 
 				if ( ! isset( $legs[ $leg_key ] ) ) {
 					$leg_bus_id  = (int) get_post_meta( $id, 'wbtm_bus_id', true );
@@ -941,6 +946,18 @@ if ( ! class_exists( 'WBTM_Standalone_Payment' ) ) {
 					);
 				}
 				$legs[ $leg_key ]['tickets'][] = $ticket;
+			}
+
+			// A leg is never charged less than the fares of the seats it holds. wbtm_tp is
+			// written once at booking time as those fares plus extra services, so a stored
+			// total below them was priced on a different quantity than the seats created
+			// (the fractional wbtm_seat_qty[] booking of <= 6.0.4). This total is what the
+			// gateway is asked for and what every checkout / confirmation screen shows.
+			foreach ( $leg_fares as $leg_key => $fares ) {
+				if ( $fares - $leg_totals[ $leg_key ] > 0.000001 ) {
+					$leg_totals[ $leg_key ]       = $fares;
+					$legs[ $leg_key ]['subtotal'] = $fares;
+				}
 			}
 
 			// Present outbound before return regardless of query order.
