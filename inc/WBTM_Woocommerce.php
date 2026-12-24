@@ -1222,7 +1222,8 @@
 							$ticket_info = is_array($ticket_info) ? $ticket_info : [];
 							$t_name = isset($ticket_info['ticket_name']) ? $ticket_info['ticket_name'] : WBTM_Functions::get_ticket_name(isset($ticket_info['ticket_type']) ? $ticket_info['ticket_type'] : '', $post_id);
 							$t_seat = array_key_exists('seat_name', $ticket_info) && $ticket_info['seat_name'] ? $ticket_info['seat_name'] : $t_name;
-							$qty = isset($ticket_info['ticket_qty']) ? (int) $ticket_info['ticket_qty'] : 1;
+							// One seat record per seat charged: before_calculate_totals() prices max( 1, qty ).
+							$qty = isset($ticket_info['ticket_qty']) ? max(1, (int) $ticket_info['ticket_qty']) : 1;
 							for ($key = 0; $key < $qty; $key++) {
 								$data['wbtm_order_id'] = $order_id;
 								$data['wbtm_bus_id'] = $post_id;
@@ -1597,7 +1598,8 @@
 				if (sizeof($ticket_infos) > 0) {
 					foreach ($ticket_infos as $index => $ticket_info) {
 						$ticket_price = isset($ticket_info['ticket_price']) ? floatval($ticket_info['ticket_price']) : 0;
-						$ticket_qty = isset($ticket_info['ticket_qty']) ? intval($ticket_info['ticket_qty']) : 0;
+						// At least one, like before_calculate_totals() and the order's seat records.
+						$ticket_qty = isset($ticket_info['ticket_qty']) ? max(1, intval($ticket_info['ticket_qty'])) : 1;
 						// Handle false values from get_seat_price function
 						if ($ticket_price === false || $ticket_price < 0) {
 							$ticket_price = 0;
@@ -1613,7 +1615,7 @@
 				$total_qty = 0;
 				if (sizeof($ticket_infos) > 0) {
 					foreach ($ticket_infos as $ticket_info) {
-						$total_qty = $total_qty + $ticket_info['ticket_qty'];
+						$total_qty = $total_qty + (isset($ticket_info['ticket_qty']) ? max(1, intval($ticket_info['ticket_qty'])) : 1);
 					}
 				}
 				return max(0, $total_qty);
