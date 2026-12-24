@@ -171,7 +171,11 @@
 				item.className = 'wbtm-dropdown-option' + (opt.value === select.value ? ' selected' : '');
 				item.setAttribute('role', 'option');
 				item.setAttribute('data-value', opt.value);
-				item.innerHTML = '<span>' + opt.text + '</span>' + check;
+				// opt.text is decoded text (a Bus Type name): never parse it as markup.
+				var optLabel = document.createElement('span');
+				optLabel.textContent = opt.text;
+				item.innerHTML = check;
+				item.insertBefore(optLabel, item.firstChild);
 				item.addEventListener('click', function () {
 					select.value = opt.value;
 					label.textContent = opt.text;

@@ -2874,15 +2874,66 @@ if ( ! defined( 'ABSPATH' ) ) { die; }
             }
             
             /**
+             * Whether the current user may see this bus through the public search/booking endpoints.
+             *
+             * Only wbtm_bus posts qualify: published ones for everybody, any other status only
+             * for users who can edit the bus. Password-protected buses stay searchable and
+             * bookable; their description is withheld where it is printed.
+             *
+             * @param int $post_id Post ID, possibly supplied by the request.
+             * @return bool
+             */
+            public static function can_view_bus($post_id) {
+                $post = absint($post_id) > 0 ? get_post(absint($post_id)) : null;
+                if (!$post instanceof WP_Post || self::get_cpt() !== $post->post_type) {
+                    return false;
+                }
+                return 'publish' === $post->post_status || current_user_can('edit_post', $post->ID);
+            }
+
+            /**
+             * Whether the current user may create Bus Type terms.
+             *
+             * @return bool
+             */
+            public static function can_create_bus_type() {
+                $taxonomy = get_taxonomy('wbtm_bus_cat');
+                return $taxonomy && current_user_can($taxonomy->cap->manage_terms) && current_user_can($taxonomy->cap->edit_terms);
+            }
+
+            /**
+             * Bus type name for display. Read-only: safe for public requests.
+             *
+             * @param int $post_id The bus post ID
+             * @return string First Bus Type term name, or the saved wbtm_bus_category value.
+             */
+            public static function get_bus_type($post_id) {
+                if (get_post_type($post_id) !== self::get_cpt()) {
+                    return '';
+                }
+                $terms = get_the_terms($post_id, 'wbtm_bus_cat');
+                if (is_array($terms) && !empty($terms)) {
+                    return WBTM_Global_Function::data_sanitize($terms[0]->name);
+                }
+                return WBTM_Global_Function::get_post_info($post_id, 'wbtm_bus_category', '');
+            }
+
+            /**
              * Synchronize bus type between taxonomy and post meta
              * 
              * This function ensures that the bus type stored in post meta (wbtm_bus_category)
              * is consistent with the taxonomy terms (wbtm_bus_cat).
+             *
+             * It writes (and may create a term), so it only does so for a bus and a user who may
+             * manage Bus Types; everybody else just gets the current value.
              * 
              * @param int $post_id The bus post ID
              * @return string The synchronized bus type
              */
             public static function synchronize_bus_type($post_id) {
+                if (get_post_type($post_id) !== self::get_cpt() || !self::can_create_bus_type()) {
+                    return self::get_bus_type($post_id);
+                }
                 // Get the current bus type from post meta
                 $meta_bus_type = WBTM_Global_Function::get_post_info($post_id, 'wbtm_bus_category', '');
                 

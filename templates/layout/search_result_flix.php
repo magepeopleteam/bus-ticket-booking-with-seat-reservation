@@ -73,7 +73,7 @@ if (sizeof($bus_ids) > 0) {
             $bus_titles[] = get_the_title($bus_id);
 
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
-            $bus_type = WBTM_Functions::synchronize_bus_type($bus_id);
+            $bus_type = WBTM_Functions::get_bus_type($bus_id);
             // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
             $bus_types[] = $bus_type;
             
@@ -248,7 +248,7 @@ if (sizeof($bus_ids) > 0) {
                 <?php 
                 // Get the bus type directly
                 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
-                $bus_type = WBTM_Functions::synchronize_bus_type($bus_id);
+                $bus_type = WBTM_Functions::get_bus_type($bus_id);
                 ?>
                 <input type="hidden" name="wbtm_bus_type" value="<?php echo esc_attr($bus_type); ?>" />
 

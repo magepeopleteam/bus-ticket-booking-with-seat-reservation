@@ -392,6 +392,11 @@
 					return;
 				}
 				
+				// admin_init also runs for visitors (admin-post.php) and low-privilege users
+				if (!WBTM_Functions::can_create_bus_type()) {
+					return;
+				}
+
 				// Only run this synchronization occasionally - once per hour is sufficient
 				$last_sync = get_option('wbtm_bus_type_last_sync', 0);
 				$current_time = time();

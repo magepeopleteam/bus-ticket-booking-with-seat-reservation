@@ -79,7 +79,7 @@ if (sizeof($bus_ids) > 0) {
             $bus_titles[] = get_the_title($bus_id);
             
            
-            $bus_type = WBTM_Functions::synchronize_bus_type($bus_id);
+            $bus_type = WBTM_Functions::get_bus_type($bus_id);
            
             $bus_types[] = $bus_type;
             
@@ -1612,7 +1612,7 @@ body .wbtm-full-bus-booking > .wbtm_full_bus_book_now:hover {
             $next_day     = $all_info['next_day'] ?? '0';
 
             $bus_boarding_routes = WBTM_Functions::get_bus_route($bus_id);
-            $bus_type            = WBTM_Functions::synchronize_bus_type($bus_id);
+            $bus_type            = WBTM_Functions::get_bus_type($bus_id);
 
             $bp_ts  = strtotime($bp_time);
             $dp_ts  = strtotime($dp_time);
@@ -1661,7 +1661,7 @@ body .wbtm-full-bus-booking > .wbtm_full_bus_book_now:hover {
                             // Bus / boat type (the wbtm_bus_cat term stored on the post).
                             // The badge styles existed but nothing ever rendered them, so
                             // the type a customer filters by was invisible on the results.
-                            $wbtm_card_type = WBTM_Global_Function::get_post_info($bus_id, 'wbtm_bus_category');
+                            $wbtm_card_type = WBTM_Functions::get_bus_type($bus_id);
                         ?>
                         <?php if ($wbtm_card_type !== '') : ?>
                             <span class="wbtm-type-badge"><?php echo esc_html($wbtm_card_type); ?></span>
