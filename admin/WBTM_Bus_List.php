@@ -227,7 +227,10 @@ if ( ! defined( 'ABSPATH' ) ) { die; }
 
 				// Copy all custom fields (including _thumbnail_id, so the featured image carries over).
 				// Editor-internal keys are intentionally skipped so the clone starts clean.
-				$skip = array( '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_old_date' );
+				// The hidden product link and its "already created" marker are skipped too: sharing
+				// the original's product books the copy's sales on the original bus. WBTM_Hidden_Product
+				// gives the copy its own product when it is saved or published.
+				$skip = array( '_edit_lock', '_edit_last', '_wp_old_slug', '_wp_old_date', 'link_wc_product', 'check_if_run_once' );
 				$meta = get_post_meta( $post->ID );
 				if ( is_array( $meta ) ) {
 					foreach ( $meta as $key => $values ) {
