@@ -34,12 +34,29 @@
 				add_action('wp_ajax_nopriv_get_wbtm_soldout_dates', [$this, 'get_wbtm_soldout_dates']);
 				/**************************/
 			}
+			/**
+			 * Bus ID sent to a public search/booking endpoint. Callers verify the nonce first.
+			 *
+			 * @return int|string|false Bus ID; '' or '0' when none was sent (search across every
+			 *                          bus); false when the ID is not a bus this visitor may see.
+			 */
+			private static function requested_bus_id() {
+				// phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified by the calling AJAX handler.
+				$post_id = isset($_POST['post_id']) ? sanitize_text_field(wp_unslash($_POST['post_id'])) : '';
+				if ($post_id === '' || $post_id === '0') {
+					return $post_id;
+				}
+				return ctype_digit($post_id) && WBTM_Functions::can_view_bus($post_id) ? (int) $post_id : false;
+			}
 			public function get_wbtm_soldout_dates() {
 				if ( isset($_POST['nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['nonce'])), 'wtbm_ajax_nonce') ) {
 					if ( ! self::soldout_highlight_enabled() ) {
 						wp_send_json_success(['soldout' => []]);
 					}
-					$post_id     = isset($_POST['post_id']) ? sanitize_text_field(wp_unslash($_POST['post_id'])) : '';
+					$post_id     = self::requested_bus_id();
+					if (false === $post_id) {
+						wp_send_json_error();
+					}
 					$start_route = isset($_POST['start_route']) ? sanitize_text_field(wp_unslash($_POST['start_route'])) : '';
 					$end_route   = isset($_POST['end_route']) ? sanitize_text_field(wp_unslash($_POST['end_route'])) : '';
 					$leg         = isset($_POST['leg']) ? sanitize_text_field(wp_unslash($_POST['leg'])) : 'outbound';
@@ -66,7 +83,10 @@
 			}
 			public function get_wbtm_dropping_point() {
 				if (isset($_POST['nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['nonce'])), 'wtbm_ajax_nonce')) {
-					$post_id = isset($_POST['post_id']) ? sanitize_text_field(wp_unslash($_POST['post_id'])) : '';
+					$post_id = self::requested_bus_id();
+					if (false === $post_id) {
+						die();
+					}
 					$start_route = isset($_POST['start_route']) ? sanitize_text_field(wp_unslash($_POST['start_route'])) : '';
 					self::route_list($post_id, $start_route);
 					die();
@@ -74,7 +94,10 @@
 			}
 			public function get_wbtm_journey_date() {
 				if (isset($_POST['nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['nonce'])), 'wtbm_ajax_nonce')) {
-					$post_id = isset($_POST['post_id']) ? sanitize_text_field(wp_unslash($_POST['post_id'])) : '';
+					$post_id = self::requested_bus_id();
+					if (false === $post_id) {
+						die();
+					}
 					$start_route = isset($_POST['start_route']) ? sanitize_text_field(wp_unslash($_POST['start_route'])) : '';
 					$end_route = isset($_POST['end_route']) ? sanitize_text_field(wp_unslash($_POST['end_route'])) : '';
 					$date = isset($_POST['j_date']) ? sanitize_text_field(wp_unslash($_POST['j_date'])) : '';
@@ -84,7 +107,10 @@
 			}
 			public function get_wbtm_return_date() {
 				if (isset($_POST['nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['nonce'])), 'wtbm_ajax_nonce')) {
-					$post_id = isset($_POST['post_id']) ? sanitize_text_field(wp_unslash($_POST['post_id'])) : '';
+					$post_id = self::requested_bus_id();
+					if (false === $post_id) {
+						die();
+					}
 					$start_route = isset($_POST['start_route']) ? sanitize_text_field(wp_unslash($_POST['start_route'])) : '';
 					$end_route = isset($_POST['end_route']) ? sanitize_text_field(wp_unslash($_POST['end_route'])) : '';
 					$j_date = isset($_POST['j_date']) ? sanitize_text_field(wp_unslash($_POST['j_date'])) : '';
@@ -95,7 +121,10 @@
 			}
 			public function get_wbtm_bus_list() {
 				if (isset($_POST['nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['nonce'])), 'wtbm_ajax_nonce')) {
-					$post_id = isset($_POST['post_id']) ? sanitize_text_field(wp_unslash($_POST['post_id'])) : '';
+					$post_id = self::requested_bus_id();
+					if (false === $post_id) {
+						die();
+					}
 					$start_route = isset($_POST['start_route']) ? sanitize_text_field(wp_unslash($_POST['start_route'])) : '';
 					$end_route = isset($_POST['end_route']) ? sanitize_text_field(wp_unslash($_POST['end_route'])) : '';
 					$j_date = isset($_POST['j_date']) ? sanitize_text_field(wp_unslash($_POST['j_date'])) : '';
@@ -125,7 +154,10 @@
 			 */
 			public function get_wbtm_return_bus_list() {
 				if ( isset( $_POST['nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ) ), 'wtbm_ajax_nonce' ) ) {
-					$post_id      = isset( $_POST['post_id'] ) ? sanitize_text_field( wp_unslash( $_POST['post_id'] ) ) : '';
+					$post_id      = self::requested_bus_id();
+					if ( false === $post_id ) {
+						die();
+					}
 					$return_start = isset( $_POST['return_start'] ) ? sanitize_text_field( wp_unslash( $_POST['return_start'] ) ) : '';
 					$return_end   = isset( $_POST['return_end'] ) ? sanitize_text_field( wp_unslash( $_POST['return_end'] ) ) : '';
 					$j_date       = isset( $_POST['j_date'] ) ? sanitize_text_field( wp_unslash( $_POST['j_date'] ) ) : '';
@@ -161,7 +193,10 @@
 					$start_route = WBTM_Global_Function::data_sanitize($_POST['start_route']);
 					$end_route = WBTM_Global_Function::data_sanitize($_POST['end_route']);
 					$date = $_POST['date'] ?? '';*/
-					$post_id = isset($_POST['post_id']) ? sanitize_text_field(wp_unslash($_POST['post_id'])) : '';
+					$post_id = self::requested_bus_id();
+					if (false === $post_id) {
+						die();
+					}
 					$start_route = isset($_POST['start_route']) ? sanitize_text_field(wp_unslash($_POST['start_route'])) : '';
 					$end_route = isset($_POST['end_route']) ? sanitize_text_field(wp_unslash($_POST['end_route'])) : '';
 					$date = isset($_POST['date']) ? sanitize_text_field(wp_unslash($_POST['date'])) : '';
@@ -184,7 +219,7 @@
 //                    $seat_infos = $seat_infos ?? WBTM_Global_Function::get_post_info($post_id, 'wbtm_bus_seats_info', []);
 //                    $cabin_config = WBTM_Global_Function::get_post_info($post_id, 'wbtm_cabin_config', []);
 						$cabin_mode_enabled = WBTM_Global_Function::get_post_info($post_id, 'wbtm_cabin_mode_enabled', 'no');
-						$wbtm_bus_type = esc_html(WBTM_Functions::synchronize_bus_type($post_id));
+						$wbtm_bus_type = WBTM_Functions::get_bus_type($post_id);
 						$display_wbtm_registration = WBTM_Global_Function::get_post_info($post_id, 'wbtm_registration', 'yes');
 						// "Reservation off" closes public booking only: staff placing a counter/phone
 						// order from Bus > Purchase Ticket still get the ticket + passenger form.

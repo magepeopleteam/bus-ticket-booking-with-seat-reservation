@@ -123,11 +123,11 @@
 					update_post_meta($post_id, 'wbtm_registration', $wbtm_registration);
 					// Check if the term exists, if not create it
 					$term = term_exists($bus_category, 'wbtm_bus_cat');
-					if (!$term) {
+					if (!$term && WBTM_Functions::can_create_bus_type()) {
 						$term = wp_insert_term($bus_category, 'wbtm_bus_cat');
 					}
 					// Set the taxonomy term for this bus
-					if (!is_wp_error($term)) {
+					if ($term && !is_wp_error($term)) {
 						$term_id = is_array($term) ? $term['term_id'] : $term;
 						wp_set_object_terms($post_id, intval($term_id), 'wbtm_bus_cat', false);
 					}
