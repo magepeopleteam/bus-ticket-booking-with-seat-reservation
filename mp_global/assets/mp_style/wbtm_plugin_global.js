@@ -132,7 +132,9 @@ function wbtm_toast(message, type = 'error') {
     "use strict";
     $(document).ready(function () {
         wbtm_load_date_picker();
-        $('.wbtm_select2').select2({});
+        // Only real <select> fields: Select2 reads data-* options such as dropdown-parent and
+        // hands them to jQuery, and post content can put data-* on any element it allows.
+        $('select.wbtm_select2').not('.select2-hidden-accessible').select2({});
     });
 }(jQuery));
 //====================================================================Load Bg Image=================//
@@ -182,7 +184,7 @@ function wbtm_resize_bg_image_area(target, bg_url) {
         }
     });
     $(document).on('click', '.wbtm_style [data-href]', function () {
-        let href = $(this).data('href');
+        let href = wbtm_safe_url($(this).data('href'));
         if (href) {
             window.location.href = href;
         }
@@ -214,6 +216,27 @@ function wbtm_content_icon_change(currentTarget) {
         currentTarget.find('[data-icon]').toggleClass(closeIcon).toggleClass(openIcon);
     }
 }
+// Elements inside .wbtm_style and their data-* attributes can also come from post content,
+// and WordPress keeps encoded markup inside data-* values. Treat every value as plain text:
+// never pass one to .html() or $(), and only follow http(s) links.
+function wbtm_safe_url(href) {
+    try {
+        let url = href ? new URL(String(href), document.baseURI) : null;
+        return url && (url.protocol === 'http:' || url.protocol === 'https:') ? url.href : '';
+    } catch (e) {
+        return '';
+    }
+}
+function wbtm_selector_scope(selector) {
+    if (typeof selector !== 'string' || !selector) {
+        return jQuery();
+    }
+    try {
+        return jQuery(document).find(selector);
+    } catch (e) {
+        return jQuery();
+    }
+}
 function wbtm_content_text_change(currentTarget) {
     let openText = currentTarget.data('open-text');
     openText = openText ? openText.toString() : '';
@@ -221,17 +244,20 @@ function wbtm_content_text_change(currentTarget) {
     closeText = closeText ? closeText.toString() : '';
     if (openText || closeText) {
         let target = currentTarget.find('[data-text]');
+        // The saved open label lives in jQuery's internal store (jQuery.data), which never
+        // falls back to a data-wbtm-open-html attribute the way .data() does.
+        let target_el = target.get(0);
         // Compare the visible text, not the HTML: a label that carries an icon
         // ("Book Seat <i class=...>") never equals the plain data-open-text, so
         // the label ran one click behind the toggle and lost its icon. The open
         // label's original HTML is kept so the icon comes back on close.
         if (target.text().trim() === openText.trim()) {
-            if (target.data('wbtm-open-html') === undefined) {
-                target.data('wbtm-open-html', target.html());
+            if (target_el && jQuery.data(target_el, 'wbtm-open-html') === undefined) {
+                jQuery.data(target_el, 'wbtm-open-html', target.html());
             }
             target.text(closeText);
         } else {
-            let openHtml = target.data('wbtm-open-html');
+            let openHtml = target_el ? jQuery.data(target_el, 'wbtm-open-html') : undefined;
             if (openHtml !== undefined) {
                 target.html(openHtml);
             } else {
@@ -298,7 +324,7 @@ function wbtm_all_content_change($this) {
         let input_value = $(this).val();
         let input_id = $(this).data('input-text');
         $(" .wbtm_style [data-input-change='" + input_id + "']").each(function () {
-            $(this).html(input_value);
+            $(this).text(input_value);
         });
     });
     $(document).on('keyup change', '.wbtm_style [data-target-same-input]', function () {
@@ -573,7 +599,7 @@ function wbtm_sticky_management() {
     function collapse_close_inside(currentTarget) {
         let parent_target_close = currentTarget.data('collapse-close-inside');
         if (parent_target_close) {
-            $(parent_target_close).find('[data-collapse]').each(function () {
+            wbtm_selector_scope(parent_target_close).find('[data-collapse]').each(function () {
                 if ($(this).hasClass('mActive')) {
                     let collapse_id = $(this).data('collapse');
                     let target_collapse = $('[data-collapse-target="' + collapse_id + '"]');

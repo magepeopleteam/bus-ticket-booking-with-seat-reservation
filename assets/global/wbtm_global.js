@@ -545,11 +545,14 @@ function wbtm_bus_scope_args(context) {
 		}
 		let preview_rows = preview.find('.wbtm_summary_preview_rows');
 		let book_now_btn = preview.find('.wbtm_summary_preview_book_now');
-		if (preview_rows.data('wbtm-empty-html') === undefined) {
+		// jQuery.data() keeps the placeholder in jQuery's internal store; .data() would also
+		// read a data-wbtm-empty-html attribute, which post content can supply.
+		let preview_rows_el = preview_rows.get(0);
+		if (preview_rows_el && $.data(preview_rows_el, 'wbtm-empty-html') === undefined) {
 			// Capture the PHP-rendered "No seat selected yet" placeholder row once,
 			// before it's ever replaced, so it can be restored later without
 			// duplicating its translated text here in JS.
-			preview_rows.data('wbtm-empty-html', preview_rows.html());
+			$.data(preview_rows_el, 'wbtm-empty-html', preview_rows.html());
 		}
 		if (total_qty > 0) {
 			preview_rows.html('');
@@ -565,7 +568,7 @@ function wbtm_bus_scope_args(context) {
 			preview.find('.wbtm_summary_preview_total').html(parent.find('.wbtm_total').html());
 			book_now_btn.prop('disabled', false);
 		} else {
-			preview_rows.html(preview_rows.data('wbtm-empty-html'));
+			preview_rows.html(preview_rows_el ? $.data(preview_rows_el, 'wbtm-empty-html') : '');
 			preview.find('.wbtm_summary_preview_subtotal').html(parent.find('.wbtm_sub_total').html());
 			preview.find('.wbtm_summary_preview_total').html(parent.find('.wbtm_total').html());
 			book_now_btn.prop('disabled', true);
@@ -876,7 +879,7 @@ function wbtm_bus_scope_args(context) {
 							let seat_price = $(this).attr('data-seat_price');
 
 							existing_row.attr('data-seat_type', seat_type);
-							existing_row.find('.insert_seat_label').html(seat_label);
+							existing_row.find('.insert_seat_label').text(seat_label || '');
 							existing_row.find('.insert_seat_price').html(wbtm_price_format(seat_price));
 						}
 
@@ -940,8 +943,9 @@ function wbtm_bus_scope_args(context) {
 		}
 
 		hidden_target_tr.attr('data-seat_type', seat_type).attr('data-seat_name', seat_name).promise().done(function () {
-			hidden_target_tr.find('.insert_seat_label').html(seat_label);
-			hidden_target_tr.find('.insert_seat_name').html(seat_name);
+			// Seat data-* values can also come from post content: plain text only.
+			hidden_target_tr.find('.insert_seat_label').text(seat_label || '');
+			hidden_target_tr.find('.insert_seat_name').text(seat_name || '');
 			hidden_target_tr.find('.insert_seat_price').html(wbtm_price_format(seat_price));
 		}).promise().done(function () {
 			target.append(hidden_target_tr.clone());
@@ -1026,7 +1030,7 @@ function wbtm_bus_scope_args(context) {
 							} else {
 								attendee_item.removeAttr('data-dd');
 							}
-							hidden_target.find('.wbtm_seat_name').html(seat_name).promise().done(function () {
+							hidden_target.find('.wbtm_seat_name').text(seat_name || '').promise().done(function () {
 								form_target.append(hidden_target.html());
 							}).promise().done(function () {
 								wbtm_load_date_picker(parent);
@@ -1719,7 +1723,7 @@ function wbtm_bus_scope_args(context) {
 		}
 
 		function trySubmitFullBusBooking() {
-			this_btn.prop('disabled', true).html(this_btn.attr('data-loading-text') || 'Loading...');
+			this_btn.prop('disabled', true).text(this_btn.attr('data-loading-text') || 'Loading...');
 			$.ajax({
 				url: wbtm_ajax_url,
 				type: 'POST',
